@@ -1,0 +1,12 @@
+{
+  "port": 3091,
+  "proxy": "http://127.0.0.1:7890",
+  "imgbb": {
+    "apiKey": "8f4e9d09ce12670698c1dd34e4e4f40d",
+    "expiration": 300
+  },
+  "imgur": {
+    "clientId": "546c25a59c58ad7"
+  },
+  "providers": ["imgbb", "imgur", "tmpfiles", "filebin"]
+}

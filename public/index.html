@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>图床连通性测试台 · 花间辞</title>
+<style>
+  :root{
+    --ink:#2a1d17;
+    --paper:#f6ecd7;
+    --paper-2:#efe3c4;
+    --gold:#b8843a;
+    --gold-deep:#8a5e24;
+    --red:#a93b3b;
+    --green:#3d7b57;
+    --gray:#6b5d4e;
+    --line:#c9b58a;
+    --shadow:rgba(72,49,24,0.15);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:"PingFang SC","Microsoft YaHei","Noto Serif SC",serif;
+    color:var(--ink);
+    background:
+      radial-gradient(1200px 600px at 10% -10%, rgba(184,132,58,0.10), transparent 60%),
+      radial-gradient(900px 500px at 110% 10%, rgba(169,59,59,0.08), transparent 55%),
+      linear-gradient(180deg,#faf2e0 0%, var(--paper) 100%);
+    min-height:100vh;
+  }
+  .wrap{max-width:1100px;margin:0 auto;padding:36px 28px 80px;}
+  header{
+    display:flex;align-items:flex-end;justify-content:space-between;
+    border-bottom:2px solid var(--line);padding-bottom:18px;margin-bottom:26px;
+    position:relative;flex-wrap:wrap;gap:16px;
+  }
+  header::before{
+    content:"";position:absolute;left:0;right:0;bottom:6px;height:1px;background:var(--line);opacity:0.5;
+  }
+  h1{
+    margin:0;font-size:34px;letter-spacing:4px;color:var(--ink);
+    font-weight:700;
+  }
+  h1 .seal{
+    display:inline-block;margin-left:12px;padding:4px 10px;border-radius:4px;
+    background:var(--red);color:#fff7e9;font-size:14px;letter-spacing:2px;
+    transform:rotate(-2deg);box-shadow:0 2px 0 rgba(0,0,0,0.08);
+  }
+  .subtitle{color:var(--gray);font-size:14px;letter-spacing:2px;margin-top:8px;}
+  .topbar{
+    display:flex;gap:14px;align-items:center;flex-wrap:wrap;
+    font-size:13px;color:var(--gray);
+  }
+  .pill{
+    display:inline-flex;align-items:center;gap:6px;
+    padding:6px 12px;border:1px solid var(--line);border-radius:999px;
+    background:#fff8e6;
+  }
+  .dot{width:8px;height:8px;border-radius:50%;background:#c9c9c9;}
+  .dot.on{background:var(--green);box-shadow:0 0 0 3px rgba(61,123,87,0.18);}
+
+  .card{
+    background:
+      linear-gradient(180deg,#fffdf6 0%, #fbf4e0 100%);
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:26px;
+    box-shadow:0 10px 30px -16px var(--shadow);
+    position:relative;margin-bottom:28px;
+  }
+  .card::before{
+    content:"";position:absolute;inset:6px;border:1px dashed rgba(201,181,138,0.5);
+    border-radius:6px;pointer-events:none;
+  }
+  .card h2{
+    margin:0 0 14px;font-size:20px;letter-spacing:2px;color:var(--gold-deep);
+    display:flex;align-items:center;gap:10px;position:relative;
+  }
+  .card h2::before{
+    content:"";width:4px;height:20px;background:var(--gold);border-radius:2px;
+  }
+
+  .dropzone{
+    border:2px dashed var(--line);border-radius:8px;
+    padding:28px 20px;text-align:center;
+    background:linear-gradient(180deg, #fffdf3, #fbf1d3);
+    transition:all .2s;cursor:pointer;
+  }
+  .dropzone.hover{border-color:var(--gold);background:#fff3d4;transform:scale(1.005);}
+  .dropzone input{display:none;}
+  .dropzone .big{font-size:40px;margin-bottom:8px;color:var(--gold);}
+  .dropzone p{margin:4px 0;}
+  .dropzone .hint{font-size:12px;color:var(--gray);}
+  .preview{
+    display:flex;align-items:center;gap:16px;margin-top:18px;
+    padding:14px;border:1px solid var(--line);border-radius:8px;background:#fffaf0;
+  }
+  .preview img{
+    width:92px;height:92px;object-fit:cover;border:1px solid var(--line);border-radius:6px;
+    background:#fff;
+  }
+  .preview .info{flex:1;min-width:0;}
+  .preview .name{font-weight:600;color:var(--ink);word-break:break-all;}
+  .preview .meta{font-size:12px;color:var(--gray);margin-top:4px;}
+  .preview button{
+    border:1px solid var(--line);background:#fff8e6;color:var(--ink);
+    padding:6px 14px;border-radius:6px;cursor:pointer;font-family:inherit;
+  }
+  .preview button:hover{border-color:var(--gold);color:var(--gold-deep);}
+
+  .actions{
+    display:flex;flex-wrap:wrap;gap:12px;margin-top:20px;align-items:center;
+  }
+  .btn{
+    border:none;padding:10px 22px;border-radius:8px;font-size:15px;letter-spacing:2px;
+    cursor:pointer;font-family:inherit;transition:all .15s;
+    display:inline-flex;align-items:center;gap:8px;
+  }
+  .btn.primary{
+    background:linear-gradient(180deg, var(--gold), var(--gold-deep));
+    color:#fff7e2;box-shadow:0 6px 16px -6px rgba(138,94,36,0.55);
+  }
+  .btn.primary:hover{transform:translateY(-1px);box-shadow:0 10px 20px -8px rgba(138,94,36,0.6);}
+  .btn.primary:disabled{opacity:0.5;cursor:not-allowed;transform:none;box-shadow:none;}
+  .btn.ghost{
+    background:#fff8e6;border:1px solid var(--line);color:var(--ink);
+  }
+  .btn.ghost:hover{border-color:var(--gold);color:var(--gold-deep);}
+  .btn.danger{
+    background:#fff;border:1px solid #d7a8a8;color:var(--red);
+  }
+  .btn.danger:hover{background:#fce6e6;}
+
+  .results{
+    margin-top:10px;
+  }
+  table.r-table{
+    width:100%;border-collapse:separate;border-spacing:0;
+    background:#fffdf3;border:1px solid var(--line);border-radius:8px;overflow:hidden;
+    font-size:14px;
+  }
+  table.r-table th, table.r-table td{
+    padding:12px 14px;text-align:left;border-bottom:1px solid #ead9b0;vertical-align:middle;
+  }
+  table.r-table th{
+    background:linear-gradient(180deg, #f6e7bd,#eed398);
+    font-weight:600;color:var(--gold-deep);letter-spacing:1px;
+  }
+  table.r-table tr:last-child td{border-bottom:none;}
+  .tag{
+    display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;
+    font-size:12px;letter-spacing:1px;white-space:nowrap;
+  }
+  .tag.ok{background:#e1f0e6;color:var(--green);border:1px solid #b6d7c2;}
+  .tag.fail{background:#f6d9d9;color:var(--red);border:1px solid #e2a8a8;}
+  .tag.run{background:#f6ecd0;color:var(--gold-deep);border:1px solid var(--line);}
+  .tag.pending{background:#e6e6e6;color:#5b5b5b;border:1px solid #c9c9c9;}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:0.6}}
+  .err{
+    font-family:ui-monospace,"Cascadia Mono","Courier New",monospace;font-size:12px;
+    color:var(--red);background:#fbebeb;padding:8px 10px;border-radius:6px;
+    border:1px dashed #e2a8a8;white-space:pre-wrap;word-break:break-all;
+    max-height:240px;overflow:auto;
+  }
+  .url{
+    font-family:ui-monospace,"Cascadia Mono","Courier New",monospace;font-size:12px;
+    color:var(--green);word-break:break-all;line-height:1.6;
+  }
+  .url a{color:var(--green);text-decoration:none;border-bottom:1px dashed rgba(61,123,87,0.35);}
+  .url a:hover{color:var(--gold-deep);}
+  .meta-line{font-size:12px;color:var(--gray);margin-top:6px;}
+  .thumb{
+    width:60px;height:60px;object-fit:cover;border-radius:6px;border:1px solid var(--line);background:#fff;
+  }
+  .row-actions{display:flex;flex-wrap:wrap;gap:6px;}
+  .row-actions button{
+    font-size:12px;padding:5px 10px;border-radius:6px;border:1px solid var(--line);
+    background:#fff8e6;cursor:pointer;font-family:inherit;color:var(--ink);
+  }
+  .row-actions button:hover:not(:disabled){border-color:var(--gold);color:var(--gold-deep);}
+  .row-actions button:disabled{opacity:0.4;cursor:not-allowed;}
+
+  .legend{
+    display:flex;gap:14px;flex-wrap:wrap;margin:0 0 10px;font-size:12px;color:var(--gray);
+  }
+  .legend .tag{padding:2px 8px;}
+
+  .footer{
+    margin-top:20px;padding-top:16px;border-top:1px solid var(--line);
+    display:flex;justify-content:space-between;align-items:center;color:var(--gray);font-size:12px;letter-spacing:1px;flex-wrap:wrap;gap:8px;
+  }
+  .footer a{color:var(--gold-deep);text-decoration:none;}
+
+  .banner{
+    margin-bottom:20px;padding:12px 18px;border-radius:8px;border:1px solid #e6c98a;
+    background:linear-gradient(180deg,#fff6dd,#faebbe);color:var(--gold-deep);
+    font-size:13px;display:flex;gap:10px;align-items:center;
+  }
+  .banner.warn{border-color:#e2a8a8;background:#fbeaea;color:var(--red);}
+  .banner.good{border-color:#b6d7c2;background:#eaf6ee;color:var(--green);}
+
+  code.api{
+    background:#fff;border:1px solid var(--line);padding:2px 8px;border-radius:4px;
+    font-family:ui-monospace,"Cascadia Mono","Courier New",monospace;font-size:12px;color:var(--gold-deep);
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div>
+      <h1>图床连通性测试台 <span class="seal">TMP IMG</span></h1>
+      <div class="subtitle">· 花间辞 · 上传图片 · 逐个校验图床 · 择优而用 ·</div>
+    </div>
+    <div class="topbar">
+      <span class="pill"><span class="dot" id="statusDot"></span>
+        <span id="statusText">未连接</span>
+      </span>
+      <span class="pill" id="proxyPill">代理: —</span>
+      <span class="pill" id="providersPill">图床: —</span>
+    </div>
+  </header>
+
+  <div class="banner" id="banner" style="display:none;"></div>
+
+  <div class="card">
+    <h2>第一步 · 选择图片</h2>
+    <label class="dropzone" id="dropzone">
+      <input type="file" id="fileInput" accept="image/*" />
+      <div class="big">🖼</div>
+      <p><b>点击选择</b> 或 拖拽图片到此区域</p>
+      <p class="hint">JPG / PNG / GIF · 建议 ≤ 5MB · 单文件即可</p>
+    </label>
+
+    <div class="preview" id="preview" style="display:none;">
+      <img id="previewImg" alt="预览图" />
+      <div class="info">
+        <div class="name" id="fileName"></div>
+        <div class="meta" id="fileMeta"></div>
+      </div>
+      <button id="clearBtn" type="button">更换</button>
+    </div>
+
+    <div class="actions">
+      <button class="btn primary" id="runBtn" disabled>🚀 开始连通性测试</button>
+      <button class="btn ghost" id="stopBtn" disabled>⏹ 停止</button>
+      <button class="btn danger" id="clearAllBtn" disabled>🗑 清空结果</button>
+      <span style="margin-left:auto;font-size:12px;color:var(--gray);" id="etaText"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>第二步 · 逐个图床结果</h2>
+    <div class="legend">
+      <span class="tag pending">⏸ 待测试</span>
+      <span class="tag run">⏳ 运行中</span>
+      <span class="tag ok">✅ 连通</span>
+      <span class="tag fail">❌ 失败</span>
+    </div>
+    <div class="results">
+      <table class="r-table" id="resultTable">
+        <thead>
+          <tr>
+            <th style="width:13%;">图床</th>
+            <th style="width:9%;">状态</th>
+            <th style="width:10%;">耗时</th>
+            <th style="width:42%;">返回 URL / 错误详情</th>
+            <th style="width:14%;">预览</th>
+            <th style="width:12%;">操作</th>
+          </tr>
+        </thead>
+        <tbody id="resultBody">
+          <tr><td colspan="6" style="text-align:center;color:var(--gray);padding:30px 10px;">请先上传图片并启动「连通性测试」</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="footer">
+    <div>© TmpImgApi · 本地代理: <code class="api">POST /upload</code> 自动回退 &nbsp;·&nbsp; <code class="api">POST /test</code> 逐个全量诊断 &nbsp;·&nbsp; <code class="api">POST /test-single</code> 单独重试</div>
+    <div><a href="/healthz" target="_blank">/healthz</a></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const $ = (id) => document.getElementById(id);
+  const dropzone = $('dropzone'), fileInput = $('fileInput'), preview = $('preview'),
+        previewImg = $('previewImg'), fileName = $('fileName'), fileMeta = $('fileMeta'),
+        clearBtn = $('clearBtn'), runBtn = $('runBtn'), stopBtn = $('stopBtn'),
+        clearAllBtn = $('clearAllBtn'), etaText = $('etaText'),
+        resultBody = $('resultBody'), banner = $('banner'),
+        statusDot = $('statusDot'), statusText = $('statusText'),
+        proxyPill = $('proxyPill'), providersPill = $('providersPill');
+
+  let currentFile = null;
+  let isRunning = false;
+  let stopRequested = false;
+  let providerNames = ['ImgBB','Imgur','TmpFiles','FileBin'];
+
+  /* ----- helpers ----- */
+  function showBanner(type, html){ banner.style.display='flex'; banner.className = 'banner ' + (type||''); banner.innerHTML = html; }
+  function hideBanner(){ banner.style.display='none'; }
+  function humanSize(n){ if(n<1024) return n+' B'; if(n<1024*1024) return (n/1024).toFixed(1)+' KB'; return (n/1024/1024).toFixed(2)+' MB'; }
+  function humanExp(s){ if(s==null) return '永久/未说明'; if(s<60) return s+' 秒'; if(s<3600) return Math.round(s/60)+' 分钟'; if(s<86400) return (s/3600).toFixed(1)+' 小时'; return (s/86400).toFixed(1)+' 天'; }
+  function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+  /* ----- healthz / info ----- */
+  async function pingInfo(){
+    try{
+      const r = await fetch('/healthz');
+      const j = await r.json();
+      if(r.ok && j.status === 'ok'){
+        statusDot.classList.add('on');
+        statusText.textContent = '服务在线';
+        proxyPill.textContent = '代理: ' + (j.proxy ? j.proxy : '未设置');
+        if(Array.isArray(j.providers) && j.providers.length){
+          providerNames = j.providers;
+          providersPill.textContent = '图床: ' + j.providers.length + ' 个';
+        }else{
+          providersPill.textContent = '图床: ' + providerNames.length + ' 个 (默认)';
+        }
+        hideBanner();
+        return j;
+      }
+      throw new Error('status '+r.status);
+    }catch(e){
+      statusDot.classList.remove('on');
+      statusText.textContent = '离线: '+e.message;
+      showBanner('warn', '⚠ 无法连接本地 API ('+e.message+')。请先在 TmpImgApi 目录执行 <code class="api">node server.js</code> 启动服务。');
+      return null;
+    }
+  }
+
+  /* ----- file picker ----- */
+  function handleFile(f){
+    if(!f) return;
+    currentFile = f;
+    const reader = new FileReader();
+    reader.onload = (e) => previewImg.src = e.target.result;
+    reader.readAsDataURL(f);
+    fileName.textContent = f.name;
+    fileMeta.textContent = humanSize(f.size) + ' · ' + (f.type || '未知类型');
+    preview.style.display='flex';
+    dropzone.style.display='none';
+    runBtn.disabled = false;
+  }
+  function clearFile(){
+    currentFile = null;
+    fileInput.value = '';
+    preview.style.display='none';
+    dropzone.style.display='block';
+    runBtn.disabled = true;
+  }
+
+  fileInput.addEventListener('change', e => handleFile(e.target.files[0]));
+  clearBtn.addEventListener('click', clearFile);
+  ;['dragenter','dragover'].forEach(ev => dropzone.addEventListener(ev, e=>{
+    e.preventDefault(); dropzone.classList.add('hover');
+  }));
+  ;['dragleave','drop'].forEach(ev => dropzone.addEventListener(ev, e=>{
+    e.preventDefault(); dropzone.classList.remove('hover');
+  }));
+  dropzone.addEventListener('drop', e => {
+    const f = e.dataTransfer.files && e.dataTransfer.files[0];
+    handleFile(f);
+  });
+
+  /* ----- results rendering ----- */
+  function renderInitialRows(names){
+    resultBody.innerHTML = '';
+    for(const name of names){
+      const tr = document.createElement('tr');
+      tr.dataset.provider = name;
+      tr.innerHTML = `
+        <td><b>${escapeHtml(name)}</b></td>
+        <td><span class="tag pending">⏸ 待测试</span></td>
+        <td>—</td>
+        <td><span style="color:var(--gray);font-size:12px;">等待开始…</span></td>
+        <td>—</td>
+        <td>
+          <div class="row-actions">
+            <button data-act="retry" disabled>单个重试</button>
+            <button data-act="copy" disabled>复制</button>
+            <button data-act="open" disabled>打开</button>
+          </div>
+        </td>`;
+      resultBody.appendChild(tr);
+    }
+  }
+
+  function setRowRunning(name){
+    const tr = resultBody.querySelector(`tr[data-provider="${CSS.escape(name)}"]`);
+    if(!tr) return;
+    tr.children[1].innerHTML = `<span class="tag run" style="animation:pulse 1.2s infinite;">⏳ 测试中</span>`;
+    tr.children[2].textContent = '…';
+    tr.children[3].innerHTML = `<span style="color:var(--gold-deep);font-size:12px;">请求发送中…</span>`;
+    tr.children[4].textContent = '—';
+    const btns = tr.querySelectorAll('.row-actions button');
+    for(const b of btns){ b.disabled = true; }
+  }
+
+  function updateRow(result){
+    const tr = resultBody.querySelector(`tr[data-provider="${CSS.escape(result.provider)}"]`);
+    if(!tr) return;
+    const _name = result.provider;
+    const statusTd = tr.children[1], durTd = tr.children[2], infoTd = tr.children[3], preTd = tr.children[4];
+    const btns = tr.querySelectorAll('.row-actions button');
+    const btnRetry = btns[0], btnCopy = btns[1], btnOpen = btns[2];
+
+    durTd.textContent = (result.durationMs ?? 0) + ' ms';
+
+    if(result.ok){
+      statusTd.innerHTML = `<span class="tag ok">✅ 连通</span>`;
+      const url = result.url || '';
+      infoTd.innerHTML = `
+        <div class="url"><a href="${escapeHtml(url)}" target="_blank" rel="noreferrer">${escapeHtml(url)}</a></div>
+        <div class="meta-line">有效期约 ${humanExp(result.expiresIn)}</div>`;
+      preTd.innerHTML = url
+        ? `<a href="${escapeHtml(url)}" target="_blank" rel="noreferrer"><img class="thumb" src="${escapeHtml(url)}" alt="" onerror="this.onerror=null;this.parentNode.innerHTML='<span style=&quot;font-size:12px;color:var(--gray);&quot;>预览失败</span>';"></a>`
+        : '—';
+      btnRetry.disabled = false;
+      btnRetry.onclick = () => runSingle(_name);
+      btnCopy.disabled = !url;
+      btnCopy.onclick = () => {
+        navigator.clipboard && navigator.clipboard.writeText(url);
+        const old = btnCopy.textContent; btnCopy.textContent='✓ 已复制';
+        setTimeout(()=>{ btnCopy.textContent = old; }, 900);
+      };
+      btnOpen.disabled = !url;
+      btnOpen.onclick = () => window.open(url, '_blank');
+    }else{
+      statusTd.innerHTML = `<span class="tag fail">❌ 失败</span>`;
+      infoTd.innerHTML = `<div class="err">${escapeHtml(result.error || '未知错误')}</div>`;
+      preTd.textContent = '—';
+      btnRetry.disabled = false;
+      btnRetry.onclick = () => runSingle(_name);
+      btnCopy.disabled = true;
+      btnOpen.disabled = true;
+    }
+  }
+
+  /* ----- run logic ----- */
+  async function runOne(name){
+    const fd = new FormData();
+    fd.append('file', currentFile);
+    const resp = await fetch('/test-single?provider='+encodeURIComponent(name), { method:'POST', body: fd });
+    const text = await resp.text();
+    let json;
+    try{ json = JSON.parse(text); }catch(e){ throw new Error('响应解析失败: '+text.slice(0,200)); }
+    if(!resp.ok){ throw new Error((json && json.error) || ('HTTP '+resp.status)); }
+    return json.result;
+  }
+
+  async function runAll(){
+    if(!currentFile || isRunning) return;
+    // First: call diagnose once to get rows and durations efficiently
+    isRunning = true; stopRequested = false;
+    runBtn.disabled = true; stopBtn.disabled = false; clearAllBtn.disabled = false;
+    hideBanner();
+    renderInitialRows(providerNames);
+    const startedAt = Date.now();
+
+    // Sequential per-provider using /test-single so user sees progressive updates
+    for(let i=0;i<providerNames.length;i++){
+      if(stopRequested) break;
+      const name = providerNames[i];
+      etaText.textContent = `进度 ${i+1}/${providerNames.length} · 正在测试 ${name} …`;
+      setRowRunning(name);
+      try{
+        const r = await runOne(name);
+        updateRow(r);
+      }catch(e){
+        updateRow({ provider: name, ok:false, error: e.message || String(e), durationMs: 0 });
+      }
+    }
+    isRunning = false;
+    runBtn.disabled = false; stopBtn.disabled = true;
+    if(stopRequested){
+      etaText.textContent = '已停止';
+      showBanner('warn', '⏹ 已手动停止。');
+    }else{
+      const oks = document.querySelectorAll('#resultBody .tag.ok').length;
+      const total = providerNames.length;
+      etaText.textContent = `全部完成 · 用时 ${Date.now()-startedAt} ms`;
+      if(oks === 0){
+        showBanner('warn', `⚠ 所有 ${total} 个图床均连通失败。可检查代理/网络，或更换 ImgBB Key 后点击「单个重试」。`);
+      }else{
+        showBanner('good', `✅ ${oks}/${total} 个图床连通成功！实际使用 <code class="api">POST /upload</code> 会自动回退到首个成功图床。`);
+      }
+    }
+  }
+
+  async function runSingle(name){
+    if(!currentFile) return;
+    setRowRunning(name);
+    try{
+      const r = await runOne(name);
+      updateRow(r);
+    }catch(e){
+      updateRow({ provider: name, ok:false, error: e.message || String(e), durationMs: 0 });
+    }
+  }
+
+  runBtn.addEventListener('click', runAll);
+  stopBtn.addEventListener('click', () => stopRequested = true);
+  clearAllBtn.addEventListener('click', () => {
+    if(confirm('清空当前测试结果将被清除？')){
+      resultBody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--gray);padding:30px 10px;">请先上传图片并启动「连通性测试」</td></tr>';
+      hideBanner(); etaText.textContent='';
+    }
+  });
+
+  /* ----- init ----- */
+  pingInfo();
+  setInterval(pingInfo, 10000);
+})();
+</script>
+</body>
+</html>
