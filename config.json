@@ -8,5 +8,19 @@
   "imgur": {
     "clientId": "546c25a59c58ad7"
   },
-  "providers": ["imgbb", "imgur", "tmpfiles", "filebin"]
+  "minimax": {
+    "apiKey": "sk-cp-95UfWFpu1fdGyPaTiINwQikPUrOIVmfvKAT0rC6GfgGvAJWYOJ1IwIUcttWZk98q_sgJEjyHIb3n7MNcNjUO5nkz53hEe7K3sZZXliXxMcUljNvrpjBlZXE"
+  },
+  "providers": [
+    "imgbb",
+
+    "imgur",
+    "tmpfiles",
+    "filebin"
+  ],
+  "providerProxyOverrides": {
+    "imgbb": false,
+
+    "filebin": false
+  }
 }

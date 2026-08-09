@@ -2,9 +2,12 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import config from './src/config.js';
+import config, {
+  PROVIDER_ID_TO_NAME,
+  saveProviderProxyOverrides,
+  shouldUseProxy,
+} from './src/config.js';
 import { createCoordinator } from './src/coordinator.js';
-import { setGlobalDispatcher, ProxyAgent } from 'undici';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -24,14 +27,9 @@ const MIME = {
   '.ico': 'image/x-icon',
 };
 
-if (config.proxy) {
-  try {
-    setGlobalDispatcher(new ProxyAgent({ uri: config.proxy }));
-    console.log(`[TmpImgApi] proxy enabled: ${config.proxy}`);
-  } catch (err) {
-    console.warn(`[TmpImgApi] proxy setup failed (${config.proxy}): ${err.message}`);
-  }
-}
+// Note: we deliberately do NOT call setGlobalDispatcher(ProxyAgent(...)).
+// Each provider gets its own dispatcher (proxy or null) assigned by the
+// coordinator based on per-provider proxy overrides in config.json.
 
 // ---------- Zero-dependency multipart/form-data parser ----------
 
@@ -146,6 +144,20 @@ function collectBody(req) {
   });
 }
 
+// ---------- Provider / proxy view helpers ----------
+
+function providerView() {
+  return {
+    proxy: config.proxy || null,
+    providers: coordinator.providers.map((p) => ({
+      id: p.id,
+      name: p.name,
+      useProxy: shouldUseProxy(p.id),
+      active: !!p.dispatcher,
+    })),
+  };
+}
+
 // ---------- Server ----------
 
 const coordinator = createCoordinator();
@@ -160,6 +172,32 @@ const server = http.createServer(async (req, res) => {
       proxy: config.proxy || null,
       providers: coordinator.providers.map((p) => p.name),
     });
+  }
+
+  if (req.method === 'GET' && url.pathname === '/proxy-config') {
+    return sendJson(res, 200, providerView());
+  }
+
+  if (req.method === 'POST' && url.pathname === '/proxy-config') {
+    try {
+      const body = await collectBody(req);
+      let payload;
+      try {
+        payload = JSON.parse(body.toString('utf-8') || '{}');
+      } catch (_) {
+        return sendJson(res, 400, { error: 'Invalid JSON body' });
+      }
+      const overrides = payload && payload.overrides;
+      if (!overrides || typeof overrides !== 'object') {
+        return sendJson(res, 400, { error: 'Missing "overrides" object' });
+      }
+      const saved = saveProviderProxyOverrides(overrides);
+      coordinator.refreshProxySettings();
+      return sendJson(res, 200, { ok: true, overrides: saved, view: providerView() });
+    } catch (err) {
+      console.error('[server] /proxy-config error:', err);
+      return sendJson(res, 500, { error: 'Internal server error', message: err.message });
+    }
   }
 
   if (req.method === 'POST' && url.pathname === '/upload') {
@@ -282,13 +320,32 @@ const server = http.createServer(async (req, res) => {
           contentType: file.contentType,
         });
         if (r && r.url) {
-          result = { provider: provider.name, ok: true, url: r.url, expiresIn: r.expiresIn ?? null, durationMs: Date.now() - start };
+          result = {
+            provider: provider.name,
+            ok: true,
+            url: r.url,
+            expiresIn: r.expiresIn ?? null,
+            durationMs: Date.now() - start,
+            useProxy: !!provider.dispatcher,
+          };
         } else {
-          result = { provider: provider.name, ok: false, error: 'No URL returned', durationMs: Date.now() - start };
+          result = {
+            provider: provider.name,
+            ok: false,
+            error: 'No URL returned',
+            durationMs: Date.now() - start,
+            useProxy: !!provider.dispatcher,
+          };
         }
       } catch (err) {
         const msg = err && err.message ? err.message : String(err);
-        result = { provider: provider.name, ok: false, error: msg, durationMs: Date.now() - start };
+        result = {
+          provider: provider.name,
+          ok: false,
+          error: msg,
+          durationMs: Date.now() - start,
+          useProxy: !!provider.dispatcher,
+        };
       }
 
       return sendJson(res, 200, { ok: true, result });
@@ -330,4 +387,7 @@ const port = config.port;
 server.listen(port, () => {
   console.log(`[TmpImgApi] listening on http://localhost:${port}`);
   console.log(`[TmpImgApi] providers: ${coordinator.providers.map((p) => p.name).join(', ')}`);
+  console.log(`[TmpImgApi] proxy: ${config.proxy || '(none)'} — per-provider overrides: ${
+    coordinator.providers.map((p) => `${p.name}=${p.dispatcher ? 'proxy' : 'direct'}`).join(', ')
+  }`);
 });

@@ -1,9 +1,9 @@
-import { Provider, fetchWithTimeout, extractUrl } from './provider.js';
+import { Provider, extractUrl } from './provider.js';
 import config from '../config.js';
 
 export class ImgBBProvider extends Provider {
   constructor() {
-    super('ImgBB');
+    super('ImgBB', 'imgbb');
   }
 
   async upload({ buffer, fileName, contentType }) {
@@ -15,7 +15,7 @@ export class ImgBBProvider extends Provider {
     const form = new FormData();
     form.append('image', blob, fileName || 'image.jpg');
 
-    const res = await fetchWithTimeout(url, {
+    const res = await this._fetch(url, {
       method: 'POST',
       body: form,
     });

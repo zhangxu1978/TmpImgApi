@@ -5,9 +5,10 @@
 export const DEFAULT_TIMEOUT_MS = 30000;
 
 /**
- * Fetch with an AbortController-based timeout.
+ * Fetch with an AbortController-based timeout, optionally using a specific
+ * undici dispatcher (e.g. a ProxyAgent for proxy traffic).
  * @param {string} url
- * @param {RequestInit} options
+ * @param {RequestInit & { dispatcher?: import('undici').Dispatcher }} options
  * @param {number} timeoutMs
  * @returns {Promise<Response>}
  */
@@ -15,7 +16,10 @@ export async function fetchWithTimeout(url, options = {}, timeoutMs = DEFAULT_TI
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(url, { ...options, signal: controller.signal });
+    // undici's global fetch honours the `dispatcher` option in Node.
+    const { dispatcher, ...rest } = options;
+    const init = dispatcher ? { ...rest, dispatcher } : rest;
+    const res = await fetch(url, { ...init, signal: controller.signal });
     return res;
   } catch (err) {
     if (err && err.name === 'AbortError') {
@@ -54,8 +58,24 @@ export function extractUrl(json) {
 }
 
 export class Provider {
-  constructor(name) {
+  /**
+   * @param {string} name display name (e.g. "ImgBB")
+   * @param {string} id    provider id (e.g. "imgbb") used for proxy overrides
+   */
+  constructor(name, id) {
     this.name = name;
+    this.id = id;
+    /** @type {import('undici').Dispatcher|null} set externally by the coordinator */
+    this.dispatcher = null;
+  }
+
+  /**
+   * Subclasses should call `_fetch()` instead of `fetch()` directly so the
+   * per-provider dispatcher (proxy / direct) is honoured.
+   */
+  async _fetch(url, options = {}, timeoutMs = DEFAULT_TIMEOUT_MS) {
+    const opts = this.dispatcher ? { ...options, dispatcher: this.dispatcher } : { ...options };
+    return fetchWithTimeout(url, opts, timeoutMs);
   }
 
   /**

@@ -1,4 +1,4 @@
-import { Provider, fetchWithTimeout } from './provider.js';
+import { Provider } from './provider.js';
 
 /**
  * FileBin provider — uploads a file to filebin.net and returns the direct link.
@@ -16,7 +16,7 @@ import { Provider, fetchWithTimeout } from './provider.js';
  */
 export class FileBinProvider extends Provider {
   constructor() {
-    super('FileBin');
+    super('FileBin', 'filebin');
   }
 
   async upload({ buffer, fileName, contentType }) {
@@ -24,7 +24,7 @@ export class FileBinProvider extends Provider {
     const safeName = (fileName || 'image').replace(/[^a-zA-Z0-9._-]/g, '_');
     const uploadUrl = `https://filebin.net/${bin}/${encodeURIComponent(safeName)}`;
 
-    const res = await fetchWithTimeout(uploadUrl, {
+    const res = await this._fetch(uploadUrl, {
       method: 'POST',
       body: buffer,
       headers: {

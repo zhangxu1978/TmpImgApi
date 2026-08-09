@@ -1,4 +1,4 @@
-import { Provider, fetchWithTimeout } from './provider.js';
+import { Provider } from './provider.js';
 
 /**
  * tmpfiles.org provider — anonymous upload, no API key required.
@@ -13,7 +13,7 @@ import { Provider, fetchWithTimeout } from './provider.js';
  */
 export class TmpFilesProvider extends Provider {
   constructor() {
-    super('TmpFiles');
+    super('TmpFiles', 'tmpfiles');
   }
 
   async upload({ buffer, fileName, contentType }) {
@@ -21,7 +21,7 @@ export class TmpFilesProvider extends Provider {
     const form = new FormData();
     form.append('file', blob, fileName || 'image.jpg');
 
-    const res = await fetchWithTimeout('https://tmpfiles.org/api/v1/upload', {
+    const res = await this._fetch('https://tmpfiles.org/api/v1/upload', {
       method: 'POST',
       body: form,
     });

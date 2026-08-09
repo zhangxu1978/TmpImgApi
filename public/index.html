@@ -155,6 +155,8 @@
   .tag.fail{background:#f6d9d9;color:var(--red);border:1px solid #e2a8a8;}
   .tag.run{background:#f6ecd0;color:var(--gold-deep);border:1px solid var(--line);}
   .tag.pending{background:#e6e6e6;color:#5b5b5b;border:1px solid #c9c9c9;}
+  .tag.proxy-on{background:#e7f0fb;color:#345f8c;border:1px solid #b6cce8;}
+  .tag.proxy-off{background:#f1ecda;color:#7a6a45;border:1px solid var(--line);}
   @keyframes pulse{0%,100%{opacity:1}50%{opacity:0.6}}
   .err{
     font-family:ui-monospace,"Cascadia Mono","Courier New",monospace;font-size:12px;
@@ -203,6 +205,36 @@
     background:#fff;border:1px solid var(--line);padding:2px 8px;border-radius:4px;
     font-family:ui-monospace,"Cascadia Mono","Courier New",monospace;font-size:12px;color:var(--gold-deep);
   }
+
+  /* ---- proxy config table ---- */
+  table.proxy-table{
+    width:100%;border-collapse:separate;border-spacing:0;
+    background:#fffdf3;border:1px solid var(--line);border-radius:8px;overflow:hidden;
+    font-size:14px;
+  }
+  table.proxy-table th, table.proxy-table td{
+    padding:10px 14px;text-align:left;border-bottom:1px solid #ead9b0;vertical-align:middle;
+  }
+  table.proxy-table th{
+    background:linear-gradient(180deg, #f6e7bd,#eed398);
+    font-weight:600;color:var(--gold-deep);letter-spacing:1px;
+  }
+  table.proxy-table tr:last-child td{border-bottom:none;}
+  table.proxy-table .switch{
+    display:inline-flex;align-items:center;gap:8px;cursor:pointer;user-select:none;
+  }
+  table.proxy-table .switch input{width:18px;height:18px;accent-color:var(--gold-deep);cursor:pointer;}
+  table.proxy-table .proxy-url{
+    font-family:ui-monospace,"Cascadia Mono","Courier New",monospace;font-size:12px;
+    color:var(--gray);word-break:break-all;
+  }
+  table.proxy-table .name b{font-size:15px;}
+  table.proxy-table .name .id{font-size:11px;color:var(--gray);letter-spacing:1px;}
+  .proxy-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px;}
+  .dirty-dot{
+    width:8px;height:8px;border-radius:50%;background:var(--gold);
+    display:inline-block;box-shadow:0 0 0 3px rgba(184,132,58,0.18);
+  }
 </style>
 </head>
 <body>
@@ -225,7 +257,37 @@
   <div class="banner" id="banner" style="display:none;"></div>
 
   <div class="card">
-    <h2>第一步 · 选择图片</h2>
+    <h2>第一步 · 图床代理设置</h2>
+    <div style="color:var(--gray);font-size:13px;margin-bottom:10px;line-height:1.7;">
+      在此逐个图床切换「是否走代理」。修改后点击「💾 保存代理设置」即可生效（写盘 + 热更新，无需重启服务）。
+      <span style="margin-left:6px;display:none;" id="dirtyHint">
+        <span class="dirty-dot"></span> 有未保存的修改
+      </span>
+    </div>
+    <div class="results">
+      <table class="proxy-table" id="proxyTable">
+        <thead>
+          <tr>
+            <th style="width:24%;">图床</th>
+            <th style="width:30%;">代理地址</th>
+            <th style="width:20%;">走代理</th>
+            <th style="width:26%;">当前实际</th>
+          </tr>
+        </thead>
+        <tbody id="proxyBody">
+          <tr><td colspan="4" style="text-align:center;color:var(--gray);padding:24px 10px;">加载中…</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="proxy-actions">
+      <button class="btn primary" id="saveProxyBtn" disabled>💾 保存代理设置</button>
+      <button class="btn ghost" id="resetProxyBtn">↺ 撤销修改</button>
+      <span style="margin-left:auto;font-size:12px;color:var(--gray);" id="saveHint"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>第二步 · 选择图片</h2>
     <label class="dropzone" id="dropzone">
       <input type="file" id="fileInput" accept="image/*" />
       <div class="big">🖼</div>
@@ -251,35 +313,38 @@
   </div>
 
   <div class="card">
-    <h2>第二步 · 逐个图床结果</h2>
+    <h2>第三步 · 逐个图床结果</h2>
     <div class="legend">
       <span class="tag pending">⏸ 待测试</span>
       <span class="tag run">⏳ 运行中</span>
       <span class="tag ok">✅ 连通</span>
       <span class="tag fail">❌ 失败</span>
+      <span class="tag proxy-on">🛡 走代理</span>
+      <span class="tag proxy-off">🌐 直连</span>
     </div>
     <div class="results">
       <table class="r-table" id="resultTable">
         <thead>
           <tr>
-            <th style="width:13%;">图床</th>
+            <th style="width:12%;">图床</th>
             <th style="width:9%;">状态</th>
-            <th style="width:10%;">耗时</th>
-            <th style="width:42%;">返回 URL / 错误详情</th>
-            <th style="width:14%;">预览</th>
+            <th style="width:9%;">耗时</th>
+            <th style="width:8%;">代理</th>
+            <th style="width:40%;">返回 URL / 错误详情</th>
+            <th style="width:10%;">预览</th>
             <th style="width:12%;">操作</th>
           </tr>
         </thead>
         <tbody id="resultBody">
-          <tr><td colspan="6" style="text-align:center;color:var(--gray);padding:30px 10px;">请先上传图片并启动「连通性测试」</td></tr>
+          <tr><td colspan="7" style="text-align:center;color:var(--gray);padding:30px 10px;">请先上传图片并启动「连通性测试」</td></tr>
         </tbody>
       </table>
     </div>
   </div>
 
   <div class="footer">
-    <div>© TmpImgApi · 本地代理: <code class="api">POST /upload</code> 自动回退 &nbsp;·&nbsp; <code class="api">POST /test</code> 逐个全量诊断 &nbsp;·&nbsp; <code class="api">POST /test-single</code> 单独重试</div>
-    <div><a href="/healthz" target="_blank">/healthz</a></div>
+    <div>© TmpImgApi · 本地代理: <code class="api">POST /upload</code> 自动回退 &nbsp;·&nbsp; <code class="api">POST /test</code> 逐个全量诊断 &nbsp;·&nbsp; <code class="api">POST /test-single</code> 单独重试 &nbsp;·&nbsp; <code class="api">POST /proxy-config</code> 热改代理</div>
+    <div><a href="/healthz" target="_blank">/healthz</a> · <a href="/proxy-config" target="_blank">/proxy-config</a></div>
   </div>
 </div>
 
@@ -292,12 +357,18 @@
         clearAllBtn = $('clearAllBtn'), etaText = $('etaText'),
         resultBody = $('resultBody'), banner = $('banner'),
         statusDot = $('statusDot'), statusText = $('statusText'),
-        proxyPill = $('proxyPill'), providersPill = $('providersPill');
+        proxyPill = $('proxyPill'), providersPill = $('providersPill'),
+        proxyBody = $('proxyBody'), saveProxyBtn = $('saveProxyBtn'),
+        resetProxyBtn = $('resetProxyBtn'), saveHint = $('saveHint');
 
   let currentFile = null;
   let isRunning = false;
   let stopRequested = false;
-  let providerNames = ['ImgBB','Imgur','TmpFiles','FileBin'];
+  let providerNames = ['ImgBB','MiniMax','Imgur','TmpFiles','FileBin'];
+  /** @type {Array<{id:string,name:string,useProxy:boolean,active:boolean}>} */
+  let providers = [];
+  /** local pending overrides (id -> bool) not yet saved */
+  const pendingOverrides = {};
 
   /* ----- helpers ----- */
   function showBanner(type, html){ banner.style.display='flex'; banner.className = 'banner ' + (type||''); banner.innerHTML = html; }
@@ -305,8 +376,9 @@
   function humanSize(n){ if(n<1024) return n+' B'; if(n<1024*1024) return (n/1024).toFixed(1)+' KB'; return (n/1024/1024).toFixed(2)+' MB'; }
   function humanExp(s){ if(s==null) return '永久/未说明'; if(s<60) return s+' 秒'; if(s<3600) return Math.round(s/60)+' 分钟'; if(s<86400) return (s/3600).toFixed(1)+' 小时'; return (s/86400).toFixed(1)+' 天'; }
   function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+  function effectiveProxy(id){ return (id in pendingOverrides) ? pendingOverrides[id] : (providers.find(p=>p.id===id)||{}).useProxy; }
 
-  /* ----- healthz / info ----- */
+  /* ----- ping / healthz ----- */
   async function pingInfo(){
     try{
       const r = await fetch('/healthz');
@@ -332,6 +404,121 @@
       return null;
     }
   }
+
+  /* ----- proxy config table ----- */
+  async function loadProxyConfig(){
+    try{
+      const r = await fetch('/proxy-config');
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      const j = await r.json();
+      providers = Array.isArray(j.providers) ? j.providers : [];
+      renderProxyTable(j.proxy || null);
+      // clear pending overrides on fresh load
+      for(const k of Object.keys(pendingOverrides)) delete pendingOverrides[k];
+      refreshDirtyHint();
+      return j;
+    }catch(e){
+      proxyBody.innerHTML = `<tr><td colspan="4" style="text-align:center;color:var(--red);padding:20px 10px;">加载代理配置失败: ${escapeHtml(e.message)}</td></tr>`;
+      return null;
+    }
+  }
+
+  function renderProxyTable(proxyUrl){
+    if(!providers.length){
+      proxyBody.innerHTML = `<tr><td colspan="4" style="text-align:center;color:var(--gray);padding:20px 10px;">暂无图床配置</td></tr>`;
+      return;
+    }
+    proxyBody.innerHTML = '';
+    for(const p of providers){
+      const tr = document.createElement('tr');
+      tr.dataset.id = p.id;
+      tr.innerHTML = `
+        <td class="name"><b>${escapeHtml(p.name)}</b><div class="id">${escapeHtml(p.id)}</div></td>
+        <td class="proxy-url">${escapeHtml(proxyUrl || '(未配置全局代理 — 所有图床将直连)')}</td>
+        <td>
+          <label class="switch">
+            <input type="checkbox" data-toggle="${escapeHtml(p.id)}" ${effectiveProxy(p.id) ? 'checked' : ''}>
+            <span style="font-size:12px;color:var(--gray);">${effectiveProxy(p.id) ? '启用' : '关闭'}</span>
+          </label>
+        </td>
+        <td>${proxyUrl
+          ? `<span class="tag ${effectiveProxy(p.id) ? 'proxy-on' : 'proxy-off'}">${effectiveProxy(p.id) ? '🛡 走代理' : '🌐 直连'}</span>`
+          : `<span class="tag proxy-off">⚠ 全局未设代理</span>`}</td>`;
+      proxyBody.appendChild(tr);
+    }
+    // bind toggles
+    proxyBody.querySelectorAll('input[type="checkbox"][data-toggle]').forEach(cb => {
+      cb.addEventListener('change', (e) => {
+        const id = e.target.getAttribute('data-toggle');
+        pendingOverrides[id] = !!e.target.checked;
+        refreshDirtyHint();
+        // re-render only the affected row's "当前实际" cell + label
+        const tr = e.target.closest('tr');
+        const labelSpan = tr.querySelector('.switch span');
+        const activeCell = tr.children[3];
+        const checked = !!e.target.checked;
+        if(labelSpan) labelSpan.textContent = checked ? '启用' : '关闭';
+        const proxyUrlNow = (proxyPill.textContent || '').replace(/^代理:\s*/, '') || null;
+        const realProxy = proxyUrlNow && proxyUrlNow !== '未设置' ? proxyUrlNow : null;
+        if(realProxy){
+          activeCell.innerHTML = `<span class="tag ${checked ? 'proxy-on' : 'proxy-off'}">${checked ? '🛡 走代理' : '🌐 直连'}</span>`;
+        }else{
+          activeCell.innerHTML = `<span class="tag proxy-off">⚠ 全局未设代理</span>`;
+        }
+      });
+    });
+  }
+
+  function refreshDirtyHint(){
+    const hasPending = Object.keys(pendingOverrides).length > 0;
+    saveProxyBtn.disabled = !hasPending;
+    saveHint.textContent = hasPending ? `待保存: ${Object.keys(pendingOverrides).length} 项` : '';
+  }
+
+  async function saveProxy(){
+    if(Object.keys(pendingOverrides).length === 0) return;
+    saveProxyBtn.disabled = true;
+    const oldText = saveProxyBtn.textContent;
+    saveProxyBtn.textContent = '⏳ 保存中…';
+    saveHint.textContent = '';
+    try{
+      const r = await fetch('/proxy-config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ overrides: pendingOverrides }),
+      });
+      const j = await r.json().catch(() => null);
+      if(!r.ok || !j || !j.ok){
+        throw new Error((j && j.error) || ('HTTP '+r.status));
+      }
+      // sync local state from server
+      providers = (j.view && j.view.providers) || providers;
+      for(const k of Object.keys(pendingOverrides)) delete pendingOverrides[k];
+      const proxyUrl = (j.view && j.view.proxy) || null;
+      renderProxyTable(proxyUrl);
+      refreshDirtyHint();
+      saveProxyBtn.textContent = '✓ 已保存';
+      saveHint.style.color = 'var(--green)';
+      saveHint.textContent = `已生效 · ${providers.filter(p=>p.useProxy).length}/${providers.length} 个图床走代理`;
+      setTimeout(()=>{ saveProxyBtn.textContent = oldText; saveHint.style.color=''; }, 1500);
+    }catch(e){
+      saveProxyBtn.textContent = oldText;
+      saveHint.style.color = 'var(--red)';
+      saveHint.textContent = '保存失败: ' + e.message;
+      saveProxyBtn.disabled = false;
+    }
+  }
+
+  resetProxyBtn.addEventListener('click', () => {
+    if(Object.keys(pendingOverrides).length === 0) return;
+    for(const k of Object.keys(pendingOverrides)) delete pendingOverrides[k];
+    const proxyUrl = providers.length ? (proxyPill.textContent || '').replace(/^代理:\s*/, '') : null;
+    renderProxyTable(proxyUrl && proxyUrl !== '未设置' ? proxyUrl : null);
+    refreshDirtyHint();
+    saveHint.style.color = 'var(--gray)';
+    saveHint.textContent = '已撤销未保存的修改';
+  });
+  saveProxyBtn.addEventListener('click', saveProxy);
 
   /* ----- file picker ----- */
   function handleFile(f){
@@ -377,6 +564,7 @@
         <td><b>${escapeHtml(name)}</b></td>
         <td><span class="tag pending">⏸ 待测试</span></td>
         <td>—</td>
+        <td>—</td>
         <td><span style="color:var(--gray);font-size:12px;">等待开始…</span></td>
         <td>—</td>
         <td>
@@ -395,8 +583,9 @@
     if(!tr) return;
     tr.children[1].innerHTML = `<span class="tag run" style="animation:pulse 1.2s infinite;">⏳ 测试中</span>`;
     tr.children[2].textContent = '…';
-    tr.children[3].innerHTML = `<span style="color:var(--gold-deep);font-size:12px;">请求发送中…</span>`;
-    tr.children[4].textContent = '—';
+    tr.children[3].innerHTML = '—';
+    tr.children[4].innerHTML = `<span style="color:var(--gold-deep);font-size:12px;">请求发送中…</span>`;
+    tr.children[5].textContent = '—';
     const btns = tr.querySelectorAll('.row-actions button');
     for(const b of btns){ b.disabled = true; }
   }
@@ -405,11 +594,15 @@
     const tr = resultBody.querySelector(`tr[data-provider="${CSS.escape(result.provider)}"]`);
     if(!tr) return;
     const _name = result.provider;
-    const statusTd = tr.children[1], durTd = tr.children[2], infoTd = tr.children[3], preTd = tr.children[4];
+    const statusTd = tr.children[1], durTd = tr.children[2], proxyTd = tr.children[3],
+          infoTd = tr.children[4], preTd = tr.children[5];
     const btns = tr.querySelectorAll('.row-actions button');
     const btnRetry = btns[0], btnCopy = btns[1], btnOpen = btns[2];
 
     durTd.textContent = (result.durationMs ?? 0) + ' ms';
+    proxyTd.innerHTML = result.useProxy
+      ? `<span class="tag proxy-on">🛡 走代理</span>`
+      : `<span class="tag proxy-off">🌐 直连</span>`;
 
     if(result.ok){
       statusTd.innerHTML = `<span class="tag ok">✅ 连通</span>`;
@@ -455,14 +648,12 @@
 
   async function runAll(){
     if(!currentFile || isRunning) return;
-    // First: call diagnose once to get rows and durations efficiently
     isRunning = true; stopRequested = false;
     runBtn.disabled = true; stopBtn.disabled = false; clearAllBtn.disabled = false;
     hideBanner();
     renderInitialRows(providerNames);
     const startedAt = Date.now();
 
-    // Sequential per-provider using /test-single so user sees progressive updates
     for(let i=0;i<providerNames.length;i++){
       if(stopRequested) break;
       const name = providerNames[i];
@@ -507,14 +698,15 @@
   stopBtn.addEventListener('click', () => stopRequested = true);
   clearAllBtn.addEventListener('click', () => {
     if(confirm('清空当前测试结果将被清除？')){
-      resultBody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--gray);padding:30px 10px;">请先上传图片并启动「连通性测试」</td></tr>';
+      resultBody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--gray);padding:30px 10px;">请先上传图片并启动「连通性测试」</td></tr>';
       hideBanner(); etaText.textContent='';
     }
   });
 
   /* ----- init ----- */
   pingInfo();
-  setInterval(pingInfo, 10000);
+  loadProxyConfig();
+  setInterval(() => { pingInfo(); loadProxyConfig(); }, 10000);
 })();
 </script>
 </body>

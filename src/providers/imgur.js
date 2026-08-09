@@ -1,4 +1,4 @@
-import { Provider, fetchWithTimeout, extractUrl } from './provider.js';
+import { Provider, extractUrl } from './provider.js';
 import config from '../config.js';
 
 /**
@@ -15,7 +15,7 @@ import config from '../config.js';
  */
 export class ImgurProvider extends Provider {
   constructor() {
-    super('Imgur');
+    super('Imgur', 'imgur');
   }
 
   async upload({ buffer, fileName, contentType }) {
@@ -31,7 +31,7 @@ export class ImgurProvider extends Provider {
     if (fileName) form.append('name', fileName);
     form.append('type', 'file');
 
-    const res = await fetchWithTimeout('https://api.imgur.com/3/image', {
+    const res = await this._fetch('https://api.imgur.com/3/image', {
       method: 'POST',
       body: form,
       headers: { Authorization: `Client-ID ${clientId}` },
